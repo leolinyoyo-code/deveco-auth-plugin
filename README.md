@@ -91,7 +91,31 @@ User-Agent                    : deveco/0.3.1-stable
 
 ## 用法
 
-### 第一步：在自己电脑上拿 jwtToken
+插件提供**两种登录方式**，取决于 magpie 跑在哪台机器：
+
+| magpie 跑在 | 用哪种 | 要不要跑命令 |
+|---|---|---|
+| **你自己的电脑**（有桌面） | 面板里点「Sign in with HUAWEI ID」 | **不用**，点一下自动完成 |
+| **服务器**（VPS / NAS / Docker） | 本地跑 `npm run login` 拿 jwtToken 再填 | 要，30 天一次 |
+
+> 原因：华为把浏览器跳回 `http://127.0.0.1:<port>/callback`。这个回环地址永远指
+> **浏览器所在的那台机器**。magpie 和浏览器在同一台电脑上时它天然通；magpie 在
+> 服务器上时，那个回环属于你的电脑，服务器永远收不到。
+> 所以插件在无桌面环境里**不会显示**自动登录选项，只留粘贴方式。
+
+### 方式 A：magpie 在你自己电脑上（全自动）
+
+```bash
+magpie plugin add github:leolinyoyo-code/deveco-auth-plugin
+magpie plugin login deveco
+```
+
+选「Sign in with HUAWEI ID」，浏览器自动打开华为登录页，登录完回调自动落回本机，
+magpie 直接变成 signed in。**全程不需要跑任何命令、不需要粘 token。**
+
+### 方式 B：magpie 在服务器上
+
+#### 第一步：在自己电脑上拿 jwtToken
 
 需要 Node 18+。**不需要装 DevEco，不需要 npm install。**
 
@@ -103,12 +127,12 @@ node scripts/login.mjs      # 或 npm run login
 
 1. 在本机 `127.0.0.1:10101` 起监听（被占用就自动换 34567–34570）
 2. 自动打开浏览器到华为登录页
-3. 你登录 → 华为 POST 回调到本机 → 脚本自动换 JWT、查实名
+3. 你登录 → 华为 POST 回调到本机 → 脚本自动换 JWT
 4. 成功就打印一长行 `jwtToken`，同时存到 `~/.deveco-jwt.txt`
 
 看到终端里打印出那一长行 `jwtToken`，复制下来（实名与否都会给）。
 
-### 第二步：装进 magpie
+#### 第二步：装进 magpie
 
 ```bash
 magpie plugin add github:leolinyoyo-code/deveco-auth-plugin
@@ -122,7 +146,7 @@ magpie plugin add github:leolinyoyo-code/deveco-auth-plugin
 magpie plugin login deveco
 ```
 
-### 第三步：用
+#### 第三步：用
 
 ```bash
 magpie provider models deveco          # 看模型列表

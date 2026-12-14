@@ -1,7 +1,7 @@
 // Offline tests: a fake Huawei, no network, no real account.
 //   node test.mjs
 import assert from "node:assert/strict"
-import { createPlugin, checkJwt, modelsOf, idFrom, freshId, sessionOf, taskOf } from "../index.mjs"
+import { createPlugin, checkJwt, modelsOf, idFrom, freshId, sessionOf, taskOf, jwtOf } from "../index.mjs"
 
 const JWT = "aaa.bbb.ccc"
 const ACCESS = "ACCESS-TOKEN-1"
@@ -301,5 +301,57 @@ await oB.fetch("https://x/chat/completions", {
 })
 assert.deepEqual(chatReqs, ["Bearer ACCESS-A", "Bearer ACCESS-B"], "each account uses its own access token")
 console.log("✓ two accounts: separate catalogs, separate access tokens")
+
+// ---- oauth sign-in when magpie runs on the same machine ----------------
+const oauthFake = async (input) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+  if (url.includes("/temptoken/check")) return new Response("header.payload.signature", { status: 200 })
+  if (url.includes("/jwToken/check")) {
+    return new Response(
+      JSON.stringify({
+        status: true,
+        userInfo: { accessToken: "ACC-OAUTH", realName: "false", nationalCode: "CN", userName: "oauthuser", userId: "777" },
+      }),
+      { status: 200 }
+    )
+  }
+  return new Response("{}", { status: 200 })
+}
+
+const oauthPlugin = createPlugin({ fetchImpl: oauthFake, timezone: () => "Asia/Shanghai", interactive: true })
+const oauthMethod = oauthPlugin.auth.methods.find((m) => m.type === "oauth")
+assert.ok(oauthMethod, "an oauth method is offered")
+
+const flow = await oauthMethod.authorize({}, {})
+const flowURL = new URL(flow.url)
+const cbPort = flowURL.searchParams.get("port")
+const cbState = flowURL.searchParams.get("code")
+assert.match(flowURL.pathname, /DevEcoIDE\/apply$/)
+assert.equal(flowURL.searchParams.get("appid"), "1008")
+assert.ok(cbPort && cbState, "the login URL carries port and code")
+
+// the browser comes back to 127.0.0.1 — same machine, so it really arrives
+const cb = await fetch(`http://127.0.0.1:${cbPort}/callback?code=${cbState}&tempToken=TT&siteId=1`, {
+  redirect: "manual",
+})
+assert.equal(cb.status, 302)
+const cred = await flow.callback()
+assert.equal(cred.type, "success")
+assert.equal(cred.access, "ACC-OAUTH")
+assert.equal(cred.refresh, "header.payload.signature", "the JWT is kept as the refresh credential")
+assert.equal(cred.accountId, "777")
+console.log("✓ oauth sign-in: local callback completes by itself")
+
+// jwtOf reads either credential shape
+assert.equal(jwtOf({ type: "api", key: "K" }), "K")
+assert.equal(jwtOf({ type: "oauth", refresh: "R" }), "R")
+assert.equal(jwtOf({}), "")
+console.log("✓ jwtOf reads both credential shapes")
+
+// a headless host offers only the paste-a-token path
+const headless = createPlugin({ fetchImpl: oauthFake, interactive: false })
+assert.equal(headless.auth.methods.filter((m) => m.type === "oauth").length, 0, "no browser, no oauth")
+assert.equal(headless.auth.methods.filter((m) => m.type === "api").length, 1, "the paste path stays")
+console.log("✓ headless host: oauth hidden, paste-a-token kept")
 
 console.log("\nall tests passed")

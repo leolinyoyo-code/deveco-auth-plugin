@@ -7,8 +7,40 @@
 华为的登录回调是 `http://127.0.0.1:<端口>/callback`，只能落在**浏览器所在的那台机器**上。
 所以服务器（VPS / 容器 / NAS）永远等不到回调 —— 这就是之前一直「无法登录」的根本原因。
 
-这里的做法反过来：**你在自己的电脑上跑一次 `login.mjs` 拿到 `jwtToken`，然后把它粘进 magpie。**
+这里的做法反过来：**你在自己的电脑上跑一次 `scripts/login.mjs` 拿到 `jwtToken`，然后把它粘进 magpie。**
 之后 magpie 用这个 jwtToken 自己换 30 分钟的 accessToken，到期前 5 分钟自动续，不用再登录。
+
+---
+
+## 目录结构
+
+```
+.
+├── index.mjs              # 插件入口：magpie / OpenCode 的钩子、token 缓存与续期
+├── opencode.mjs           # OpenCode 1.x / magpie host 的导出面
+├── package.json
+├── src/
+│   ├── constants.mjs      # 端点、客户端版本、提示文案
+│   ├── auth.mjs           # jwtToken → accessToken（checkJwt）
+│   ├── chat.mjs           # 请求改写与转发（header、ses_/msg_ id、流式分流）
+│   ├── models.mjs         # modelConfig → 模型列表
+│   ├── usage.mjs          # 积分 / 额度窗口
+│   ├── ids.mjs            # ses_/msg_ 形状的 id 生成
+│   └── region.mjs         # 欧洲时区判定（451）
+├── scripts/
+│   └── login.mjs          # 在你自己电脑上跑，拿 jwtToken
+└── test/
+    └── plugin.test.mjs    # 离线测试（假华为，无需账号）
+```
+
+---
+
+## 开发
+
+```bash
+npm test          # 跑离线测试
+npm run login     # 本地登录拿 jwtToken
+```
 
 ---
 
@@ -64,7 +96,7 @@ User-Agent                    : deveco/0.3.1-stable
 需要 Node 18+。**不需要装 DevEco，不需要 npm install。**
 
 ```bash
-node login.mjs
+node scripts/login.mjs      # 或 npm run login
 ```
 
 它会：
@@ -122,11 +154,11 @@ magpie provider models deveco          # 看模型列表
 |---|---|
 | `Complete HUAWEI real-name verification` | 旧版插件/官方客户端的判定。**本插件不会因为这个报错**，未实名照常可用；真被拒时才去 <https://id.cloud.huawei.com> 补实名 |
 | `DevEco Code only serves mainland China HUAWEI IDs` | 登录的不是大陆站点账号，换号 |
-| `HUAWEI ID no longer accepts this sign-in` | jwtToken 过期了（几天~几周），重跑 `login.mjs` |
+| `HUAWEI ID no longer accepts this sign-in` | jwtToken 过期了（几天~几周），重跑 `scripts/login.mjs` |
 | `451 Unavailable For Legal Reasons` | 服务器在欧洲时区，改 `TZ=Asia/Shanghai` |
 | `X-DevEco-Task is too long` | 老版本插件的问题；本插件已把 id 压到 30 字符 |
 | 登录页打不开 / 一直转圈 | 公司网络拦了华为域名，换手机热点试试 |
-| `login.mjs` 报端口全被占用 | 关掉 DevEco Code 或别的登录窗口再试 |
+| `scripts/login.mjs` 报端口全被占用 | 关掉 DevEco Code 或别的登录窗口再试 |
 
 ---
 
@@ -134,7 +166,7 @@ magpie provider models deveco          # 看模型列表
 
 华为那边一旦有新的刷新成功，旧的 refresh 就失效。所以：
 
-- **别同时**在电脑上跑 `login.mjs` 并在 magpie 里用同一个 jwtToken 刷新
+- **别同时**在电脑上跑 `scripts/login.mjs` 并在 magpie 里用同一个 jwtToken 刷新
 - 拿完 jwtToken 后，电脑上那个登录窗口可以直接关掉，它不会再刷新
 
 ---

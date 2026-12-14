@@ -1,6 +1,6 @@
 {
   "name": "deveco-auth-plugin",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "DevEco Code (Huawei) models in magpie and OpenCode, signed in with a pasted HUAWEI ID jwtToken. No OAuth callback needed on the server.",
   "type": "module",
   "main": "./opencode.mjs",
@@ -10,7 +10,8 @@
   "files": [
     "index.mjs",
     "opencode.mjs",
-    "login.mjs",
+    "src/",
+    "scripts/",
     "README.md"
   ],
   "keywords": [
@@ -26,7 +27,8 @@
     "node": ">=18"
   },
   "scripts": {
-    "test": "node test.mjs"
+    "login": "node scripts/login.mjs",
+    "test": "node test/plugin.test.mjs"
   },
   "magpie": {
     "maxConcurrency": 4

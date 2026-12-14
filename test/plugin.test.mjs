@@ -1,7 +1,7 @@
 // Offline tests: a fake Huawei, no network, no real account.
 //   node test.mjs
 import assert from "node:assert/strict"
-import { createPlugin, checkJwt, modelsOf, idFrom, freshId, sessionOf, taskOf } from "./index.mjs"
+import { createPlugin, checkJwt, modelsOf, idFrom, freshId, sessionOf, taskOf } from "../index.mjs"
 
 const JWT = "aaa.bbb.ccc"
 const ACCESS = "ACCESS-TOKEN-1"

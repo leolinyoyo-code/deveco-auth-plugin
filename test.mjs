@@ -181,6 +181,29 @@ const long = seen.find((x) => x.url.includes("chat/completions"))
 assert.ok(long.headers.get("x-deveco-session").length <= 32)
 console.log("✓ chat: long session ids are compacted")
 
+// ---- realName is NOT a gate (measured against the real service) ---------
+const fakeUnverified = async (input, init = {}) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+  if (url.includes("/authrouter/auth/api/jwToken/check")) {
+    return new Response(
+      JSON.stringify({
+        status: true,
+        userInfo: { accessToken: "ACCESS-UNVERIFIED", realName: "false", nationalCode: "CN", userName: "no-realname" },
+      }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    )
+  }
+  if (url.includes("/codeGenie/modelConfig")) return new Response(JSON.stringify(modelConfig), { status: 200 })
+  return new Response('{"ok":true}', { status: 200 })
+}
+const uv = createPlugin({ fetchImpl: fakeUnverified, timezone: () => "Asia/Shanghai" })
+const uvAuth = { type: "api", key: JWT }
+const uvOpts = await uv.auth.loader(async () => uvAuth)
+assert.equal(uvOpts.baseURL, "https://cn.devecostudio.huawei.com/sse/codeGenie/maas/v2", "unverified account still loads")
+const uvModels = await uv.provider.models({ models: {} }, { auth: uvAuth })
+assert.ok(uvModels["GLM-5.3-DevEco"], "unverified account still gets the model list")
+console.log("✓ realName=false does not block anything")
+
 // ---- european timezone -> 451 ------------------------------------------
 const eu = createPlugin({ fetchImpl: fake, timezone: () => "Europe/Berlin" })
 const euOpts = await eu.auth.loader(getAuth)

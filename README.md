@@ -47,11 +47,13 @@ User-Agent                    : deveco/0.3.1-stable
 
 ## 前置条件
 
-和 DevEco Code 官方要求一致，少一样都不行：
-
 1. **中国大陆 HUAWEI ID**（`nationalCode` 必须是 `CN`）
-2. **已完成实名认证**（华为返回的 `realName` 必须严格等于字符串 `"true"`）
-3. 不在欧洲时区使用（插件会返回 `451`）
+2. 不在欧洲时区使用（插件会返回 `451`）
+
+> **关于实名认证**：官方 DevEco Code 客户端会检查 `userInfo.realName`，
+> 但**实测不用实名也能调通** —— 华为照样签发 accessToken、照样返回模型、照样出结果。
+> 所以本插件**不把实名当门槛**，只把 `realName` 的值显示在用量里供参考。
+> 只有在调用真的被拒时，才需要去 <https://id.cloud.huawei.com> 补实名。
 
 ---
 
@@ -72,7 +74,7 @@ node login.mjs
 3. 你登录 → 华为 POST 回调到本机 → 脚本自动换 JWT、查实名
 4. 成功就打印一长行 `jwtToken`，同时存到 `~/.deveco-jwt.txt`
 
-看到 `✓ 已实名` 就把那行长字符串复制下来。
+看到终端里打印出那一长行 `jwtToken`，复制下来（实名与否都会给）。
 
 ### 第二步：装进 magpie
 
@@ -118,7 +120,7 @@ magpie provider models deveco          # 看模型列表
 
 | 现象 | 原因 / 处理 |
 |---|---|
-| `Complete HUAWEI real-name verification` | 账号没实名。去 <https://id.cloud.huawei.com> → 账号与安全 → 实名认证。做完重新跑 `login.mjs` 拿新 jwtToken |
+| `Complete HUAWEI real-name verification` | 旧版插件/官方客户端的判定。**本插件不会因为这个报错**，未实名照常可用；真被拒时才去 <https://id.cloud.huawei.com> 补实名 |
 | `DevEco Code only serves mainland China HUAWEI IDs` | 登录的不是大陆站点账号，换号 |
 | `HUAWEI ID no longer accepts this sign-in` | jwtToken 过期了（几天~几周），重跑 `login.mjs` |
 | `451 Unavailable For Legal Reasons` | 服务器在欧洲时区，改 `TZ=Asia/Shanghai` |

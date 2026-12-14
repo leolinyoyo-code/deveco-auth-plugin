@@ -134,7 +134,7 @@ async function main() {
 
   console.log("");
   console.log("=".repeat(72));
-  console.log("  用 HUAWEI ID 登录（中国大陆账号 + 已实名认证）");
+  console.log("  用 HUAWEI ID 登录（中国大陆账号）");
   console.log("=".repeat(72));
   console.log("");
   console.log("  如果浏览器没自动打开，手动复制这个地址：");
@@ -214,7 +214,7 @@ async function main() {
   console.log(`  账号：      ${info.userName ?? "(未返回)"}`);
   console.log(`  userId：    ${info.userId ?? "(未返回)"}`);
   console.log(`  国家代码：  ${info.nationalCode || "(未返回)"}`);
-  console.log(`  实名认证：  ${info.realName ? "✓ 已实名" : "✗ 未实名"}`);
+  console.log(`  实名认证：  ${info.realName ? "✓ 已实名" : "— 未实名（实测不影响使用）"}`);
   console.log(`  access：    ${String(info.access).slice(0, 12)}…（30 分钟有效）`);
   console.log("-".repeat(72));
   console.log("");
@@ -225,20 +225,10 @@ async function main() {
     process.exit(2);
   }
   if (!info.realName) {
-    console.log("✗ 华为判定这个 HUAWEI ID 还没完成实名认证。");
+    console.log("  注意：华为这次返回的 realName 不是 \"true\"（未实名）。");
+    console.log("  实测这不影响使用，照样能调模型，继续输出 jwtToken。");
+    console.log("  只有在调用被拒时，才需要去 id.cloud.huawei.com 做实名。");
     console.log("");
-    console.log("  去这里做实名（身份证 + 人脸，几分钟）：");
-    console.log("  https://id.cloud.huawei.com  →  账号与安全  →  实名认证");
-    console.log("");
-    console.log("  做完后等 1-2 分钟，再跑一次这个脚本。");
-    console.log("");
-    console.log("  注意：如果那里显示「已实名」，说明实名信息挂在另一个 HUAWEI ID 上，");
-    console.log("        你扫码登录的不是那个号。\n");
-    // 仍然把 JWT 存下来，方便排查
-    const out = path.join(os.homedir(), ".deveco-jwt.txt");
-    fs.writeFileSync(out, jwt + "\n", { mode: 0o600 });
-    console.log(`  （这次的 JWT 已存到 ${out}，仅供排查）\n`);
-    process.exit(3);
   }
 
   const out = path.join(os.homedir(), ".deveco-jwt.txt");

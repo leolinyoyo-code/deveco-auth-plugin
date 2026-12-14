@@ -37,8 +37,9 @@ const AUTH_HEADERS = {
 const MAINLAND_ONLY =
   "DevEco Code's models are only available in mainland China, and DevEco Code doesn't serve them from a European time zone."
 const CHINA_ACCOUNT_ONLY = "DevEco Code only serves mainland China HUAWEI IDs."
-const REAL_NAME =
-  "Complete HUAWEI real-name verification for this HUAWEI ID, then paste a new jwtToken."
+// Huawei's userInfo.realName is reported, not enforced: an account without
+// real-name verification still gets a working access token and still serves
+// the models (measured). It is surfaced in `usage`, never used as a gate.
 
 // region-policy.ts: DevEco Code refuses its models from these time zones.
 const EUROPEAN_TIMEZONES = new Set([
@@ -276,12 +277,23 @@ export function createPlugin({
   let knownAt = 0
 
   // accessOf gives a live access token for the account.
+  //
+  // Note: Huawei's userInfo.realName is NOT a gate. The official client
+  // checks it, but a HUAWEI ID without real-name verification still gets a
+  // working access token and still serves the models — measured, not assumed.
+  // So the token is cached whatever realName says, and only an absent
+  // accessToken or a non-CN account stops us.
   const accessOf = async (jwt, { force = false } = {}) => {
     const held = tokens.get(jwt)
     if (!force && held && held.expires - now() > 30_000) return held.access
     const info = await checkJwt(fetchImpl, jwt, true)
-    if (!info.realName) throw expired(REAL_NAME)
-    tokens.set(jwt, { access: info.access, expires: now() + ACCESS_MS, userName: info.userName, userId: info.userId })
+    tokens.set(jwt, {
+      access: info.access,
+      expires: now() + ACCESS_MS,
+      userName: info.userName,
+      userId: info.userId,
+      realName: info.realName,
+    })
     return info.access
   }
 

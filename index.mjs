@@ -1,7 +1,7 @@
 // The plugin itself: magpie / OpenCode hooks, the token cache and renewal.
 
 import { ACCESS_MS, APP_ID, CLIENT_VERSION, ENDPOINTS, MESSAGES, MODELS_TTL_MS, NPM, PROVIDER, REFRESH_LEAD_MS, maasBase } from "./src/constants.mjs"
-import { checkJwt } from "./src/auth.mjs"
+import { checkJwt, jwtOf } from "./src/auth.mjs"
 import { modelsOf } from "./src/models.mjs"
 import { usageOf } from "./src/usage.mjs"
 import { createChat } from "./src/chat.mjs"
@@ -10,20 +10,12 @@ import { hex } from "./src/ids.mjs"
 import { listenLoopback, waitForCallback, jwtFor, openBrowser, LOGIN_WAIT_MS } from "./src/login-flow.mjs"
 
 export { ENDPOINTS } from "./src/constants.mjs"
-export { checkJwt } from "./src/auth.mjs"
+export { checkJwt, jwtOf } from "./src/auth.mjs"
 export { modelsOf } from "./src/models.mjs"
 export { idFrom, freshId, sessionOf, taskOf } from "./src/ids.mjs"
 export { europeanTimezone } from "./src/region.mjs"
 export { listenLoopback, waitForCallback, jwtFor } from "./src/login-flow.mjs"
 
-// jwtOf reads the long-lived JWT out of either kind of credential: the pasted
-// one (type "api", key) or the one this plugin signed in for (type "oauth",
-// refresh).
-export function jwtOf(auth) {
-  if (auth?.type === "api") return String(auth.key ?? "").trim()
-  if (auth?.type === "oauth") return String(auth.refresh ?? "").trim()
-  return ""
-}
 
 
 // A headless host can't drive a browser, and the callback would land on a

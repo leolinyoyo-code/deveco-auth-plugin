@@ -2,6 +2,7 @@
 // it, then hand the answer back as it came.
 
 import { CLIENT_VERSION, ENDPOINTS, MESSAGES } from "./constants.mjs"
+import { jwtOf } from "./auth.mjs"
 import { sessionOf, taskOf, freshId, hex } from "./ids.mjs"
 import { europeanTimezone, localTimezone } from "./region.mjs"
 
@@ -82,7 +83,7 @@ export function createChat({
     }
 
     const auth = await getAuth()
-    const jwt = auth?.type === "api" ? String(auth.key ?? "").trim() : ""
+    const jwt = jwtOf(auth)
     if (!jwt) return Response.json({ error: MESSAGES.NO_KEY }, { status: 401 })
 
     let access

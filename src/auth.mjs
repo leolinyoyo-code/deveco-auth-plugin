@@ -5,6 +5,19 @@ import { AUTH_HEADERS, ENDPOINTS, MESSAGES } from "./constants.mjs"
 
 export const expired = (message) => Object.assign(new Error(message), { signIn: "expired" })
 
+// jwtOf reads the long-lived JWT out of either credential shape:
+//
+//   { type: "api",   key: "<jwt>" }      — pasted by the user (server)
+//   { type: "oauth", refresh: "<jwt>" }  — this plugin's own sign-in (desktop)
+//
+// Every path that needs the token goes through this, so neither shape can be
+// mistaken for "no token".
+export function jwtOf(auth) {
+  if (auth?.type === "api") return String(auth.key ?? "").trim()
+  if (auth?.type === "oauth") return String(auth.refresh ?? "").trim()
+  return ""
+}
+
 export async function authGet(fetchImpl, url, headers = {}) {
   const res = await fetchImpl(url, {
     headers: { ...AUTH_HEADERS, ...headers },

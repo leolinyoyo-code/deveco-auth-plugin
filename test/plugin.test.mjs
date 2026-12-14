@@ -342,6 +342,20 @@ assert.equal(cred.refresh, "header.payload.signature", "the JWT is kept as the r
 assert.equal(cred.accountId, "777")
 console.log("✓ oauth sign-in: local callback completes by itself")
 
+// Regression: an oauth credential must also work on the chat path. 0.2.3
+// only taught models/loader/usage about oauth, so chat saw a credential with
+// no `key` and answered "paste a jwtToken" (401).
+const oauthCred = { type: "oauth", refresh: cred.refresh }
+const chatOpts = await oauthPlugin.auth.loader(async () => oauthCred)
+assert.equal(typeof chatOpts.fetch, "function", "oauth credential loads a chat fetch")
+const chatRes = await chatOpts.fetch("https://x/chat/completions", {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify({ model: "GLM-5.3-DevEco", stream: true, messages: [{ role: "user", content: "hi" }] }),
+})
+assert.notEqual(chatRes.status, 401, "oauth credential must not be judged 'no token' on chat")
+console.log("✓ oauth credential reaches the chat path (401 regression covered)")
+
 // jwtOf reads either credential shape
 assert.equal(jwtOf({ type: "api", key: "K" }), "K")
 assert.equal(jwtOf({ type: "oauth", refresh: "R" }), "R")

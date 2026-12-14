@@ -56,8 +56,7 @@ function endsThen(res, done) {
 export function createChat({
   fetchImpl,
   accessOf,
-  knownModels = () => ({}),
-  timezone = localTimezone,
+  knownModels = () => ({}),  timezone = localTimezone,
   now = () => Date.now(),
 }) {
   // One Chat-Id per session, as DevEco Code keeps one per session.
@@ -125,7 +124,7 @@ export function createChat({
       try {
         const json = JSON.parse(body)
         model = typeof json.model === "string" ? json.model : ""
-        const row = knownModels()[model]
+        const row = knownModels(jwt)[model]
         if (row?.reasoning) {
           json.thinking ??= { type: "enabled" }
           if (json.reasoning_effort === undefined && row.options?.reasoningEffort) {

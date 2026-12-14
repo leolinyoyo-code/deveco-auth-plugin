@@ -14,11 +14,17 @@ export { idFrom, freshId, sessionOf, taskOf } from "./src/ids.mjs"
 export { europeanTimezone } from "./src/region.mjs"
 
 export function createPlugin({ fetchImpl = globalThis.fetch, timezone = localTimezone, now = () => Date.now() } = {}) {
-  // access token per jwtToken, renewed before it is due.
-  const tokens = new Map()
-  // the latest model list, for what a request adds to its body.
-  let known = {}
-  let knownAt = 0
+  // Everything below is keyed by the account's own jwtToken, so several
+  // accounts of this provider never see each other's state.
+  const tokens = new Map() // jwt -> { access, expires, userName, userId, realName }
+  const catalogs = new Map() // jwt -> { rows, at }
+  // Bounded: a long-lived process that sees many logins must not grow forever.
+  const REMEMBER = 8
+  const remember = (map, key, value) => {
+    map.delete(key)
+    map.set(key, value)
+    while (map.size > REMEMBER) map.delete(map.keys().next().value)
+  }
 
   // accessOf gives a live access token for the account.
   //
@@ -28,7 +34,7 @@ export function createPlugin({ fetchImpl = globalThis.fetch, timezone = localTim
     const held = tokens.get(jwt)
     if (!force && held && held.expires - now() > 30_000) return held.access
     const info = await checkJwt(fetchImpl, jwt, true)
-    tokens.set(jwt, {
+    remember(tokens, jwt, {
       access: info.access,
       expires: now() + ACCESS_MS,
       userName: info.userName,
@@ -41,7 +47,7 @@ export function createPlugin({ fetchImpl = globalThis.fetch, timezone = localTim
   const chat = createChat({
     fetchImpl,
     accessOf,
-    knownModels: () => known,
+    knownModels: (jwt) => catalogs.get(jwt)?.rows ?? {},
     timezone,
     now,
   })
@@ -58,7 +64,8 @@ export function createPlugin({ fetchImpl = globalThis.fetch, timezone = localTim
       async models(provider, { auth } = {}) {
         const jwt = auth?.type === "api" ? String(auth.key ?? "").trim() : ""
         if (!jwt) return provider?.models ?? {}
-        if (knownAt && now() - knownAt < MODELS_TTL_MS && Object.keys(known).length) return known
+        const cached = catalogs.get(jwt)
+        if (cached && now() - cached.at < MODELS_TTL_MS && Object.keys(cached.rows).length) return cached.rows
 
         let access
         try {
@@ -90,9 +97,9 @@ export function createPlugin({ fetchImpl = globalThis.fetch, timezone = localTim
         } catch {
           throw new Error("DevEco Code sent no model list")
         }
-        known = modelsOf(body)
-        knownAt = now()
-        return known
+        const rows = modelsOf(body)
+        remember(catalogs, jwt, { rows, at: now() })
+        return rows
       },
     },
 

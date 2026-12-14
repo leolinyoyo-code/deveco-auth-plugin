@@ -217,4 +217,89 @@ const noneOpts = await none.auth.loader(async () => ({ type: "api", key: "" }))
 assert.deepEqual(noneOpts, {})
 console.log("✓ no jwtToken -> loader returns nothing")
 
+// ---- several accounts stay apart ---------------------------------------
+const tagOf = (h) => {
+  const s = String(h ?? "")
+  return s.includes("BBB") || s.endsWith("-B") ? "B" : "A"
+}
+const twoAccounts = async (input, init = {}) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+  const headers = new Headers(init.headers ?? {})
+  if (url.includes("/authrouter/auth/api/jwToken/check")) {
+    const t = tagOf(headers.get("jwtToken"))
+    return new Response(
+      JSON.stringify({
+        status: true,
+        userInfo: { accessToken: "ACCESS-" + t, realName: "false", nationalCode: "CN", userName: "user" + t },
+      }),
+      { status: 200 }
+    )
+  }
+  if (url.includes("/codeGenie/modelConfig")) {
+    const t = tagOf(headers.get("authorization"))
+    return new Response(
+      JSON.stringify({
+        code: 200,
+        body: {
+          inner_models: [
+            {
+              model_configs: [
+                { model_id: "MODEL-" + t, thinking_mode: "off", tool_call_mode: "tool_calls", context_window: "1000", output: "100" },
+              ],
+            },
+          ],
+        },
+      }),
+      { status: 200 }
+    )
+  }
+  return new Response('{"ok":true}', { status: 200 })
+}
+
+const multi = createPlugin({ fetchImpl: twoAccounts, timezone: () => "Asia/Shanghai" })
+const accA = { type: "api", key: "aaa.AAA.ccc" }
+const accB = { type: "api", key: "aaa.BBB.ccc" }
+
+const listA = await multi.provider.models({ models: {} }, { auth: accA })
+const listB = await multi.provider.models({ models: {} }, { auth: accB })
+assert.deepEqual(Object.keys(listA), ["MODEL-A"], "account A keeps its own catalog")
+assert.deepEqual(Object.keys(listB), ["MODEL-B"], "account B keeps its own catalog")
+
+// each account's requests carry its own access token
+const chatReqs = []
+const multi2 = createPlugin({
+  fetchImpl: async (input, init = {}) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url
+    const headers = new Headers(init.headers ?? {})
+    if (url.includes("/authrouter/auth/api/jwToken/check")) {
+      const t = tagOf(headers.get("jwtToken"))
+      return new Response(
+        JSON.stringify({
+          status: true,
+          userInfo: { accessToken: "ACCESS-" + t, realName: "false", nationalCode: "CN", userName: "user" + t },
+        }),
+        { status: 200 }
+      )
+    }
+    if (url.includes("/chat/completions")) {
+      chatReqs.push(headers.get("authorization"))
+      return new Response('{"ok":true}', { status: 200 })
+    }
+    return new Response('{"ok":true}', { status: 200 })
+  },
+  timezone: () => "Asia/Shanghai",
+})
+const oA = await multi2.auth.loader(async () => accA)
+const oB = await multi2.auth.loader(async () => accB)
+await oA.fetch("https://x/chat/completions", {
+  method: "POST",
+  body: JSON.stringify({ model: "MODEL-A", stream: true, messages: [{ role: "user", content: "hi" }] }),
+})
+await oB.fetch("https://x/chat/completions", {
+  method: "POST",
+  body: JSON.stringify({ model: "MODEL-B", stream: true, messages: [{ role: "user", content: "hi" }] }),
+})
+assert.deepEqual(chatReqs, ["Bearer ACCESS-A", "Bearer ACCESS-B"], "each account uses its own access token")
+console.log("✓ two accounts: separate catalogs, separate access tokens")
+
 console.log("\nall tests passed")

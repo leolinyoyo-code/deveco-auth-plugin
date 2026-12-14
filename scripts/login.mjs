@@ -203,11 +203,12 @@ async function main() {
   const jwt = await jwtFor(tempToken);
   console.log(`✓ 拿到 JWT（${jwt.length} 字符）`);
 
-  let info = await checkJwt(jwt, false);
-  if (!info.realName) {
-    console.log("  华为第一次说未实名，按 DevEco Code 的做法强制刷新再查一次...");
-    info = await checkJwt(jwt, true);
-  }
+  // One read-only check. Deliberately NOT `refresh: true`: that rotates the
+  // account's refresh session, and whichever side rotates last invalidates
+  // the other — so a login script that refreshed would fight the copy magpie
+  // then stores. Reading with refresh=false tells us what we need (account,
+  // country, real name) without touching the session.
+  const info = await checkJwt(jwt, false);
 
   console.log("");
   console.log("-".repeat(72));
